@@ -3251,6 +3251,7 @@
   "msg.mattermost.invalid_url": "URL Mattermost invalide : utilisez https:// ou une adresse http:// locale/réseau privé sans identifiants intégrés",
   "msg.mattermost.send_disabled": "l'envoi direct Mattermost est désactivé : seul le titulaire l'active (`SEND_MODE=direct` via `{prog} connection --settings --connector mattermost`)",
   "msg.mattermost.settings_missing": "Paramètres Mattermost manquants ({cles}) : configurez-les avec `{prog} connection --settings --connector mattermost`",
+  "msg.mattermost.attachment_not_found": "pièce jointe introuvable dans ce message Mattermost",
   "msg.mattermost.unsupported": "cette opération n'est pas prise en charge par Mattermost",
   "msg.slack.api_error": "Slack a refusé la demande ({code})",
   "msg.slack.auth_error": "Slack a refusé le jeton ({code}) : reconnectez le jeton utilisateur Slack avec `{prog} connection --settings --connector slack`",

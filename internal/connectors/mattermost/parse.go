@@ -32,7 +32,19 @@ type mmChannel struct {
 	Header      string `json:"header"`
 }
 
+type mmFile struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	MIMEType string `json:"mime_type"`
+	DeleteAt int64  `json:"delete_at"`
+	Size     int64  `json:"size"`
+}
+
 type mmPost struct {
+	FileIDs  []string `json:"file_ids"`
+	Metadata struct {
+		Files []mmFile `json:"files"`
+	} `json:"metadata"`
 	ID        string `json:"id"`
 	CreateAt  int64  `json:"create_at"`
 	UpdateAt  int64  `json:"update_at"`
@@ -200,17 +212,49 @@ func parsePost(
 		}
 	}
 
+	files := post.files()
 	return core.SourceMessage{
-		ChannelRef:    chatRef(channelID),
-		Ref:           messageRef(channelID, postID),
-		ReplyToRef:    replyTo,
-		Author:        author,
-		FromOwner:     fromOwner,
-		ReceivedAt:    receivedAt,
-		Body:          wire.TruncateRunes(post.Message, core.SourceBodyMaxRunes),
-		MentionsOwner: computeMentionsOwner(channelType, ownerUsername, post.Message),
-		EditedAt:      editedAt,
+		HasAttachments: len(files) > 0,
+		Attachments:    files,
+		ChannelRef:     chatRef(channelID),
+		Ref:            messageRef(channelID, postID),
+		ReplyToRef:     replyTo,
+		Author:         author,
+		FromOwner:      fromOwner,
+		ReceivedAt:     receivedAt,
+		Body:           wire.TruncateRunes(post.Message, core.SourceBodyMaxRunes),
+		MentionsOwner:  computeMentionsOwner(channelType, ownerUsername, post.Message),
+		EditedAt:       editedAt,
 	}, true
+}
+
+func (post mmPost) files() []core.SourceFile {
+	if len(post.FileIDs) == 0 {
+		return nil
+	}
+	byID := make(map[string]mmFile, len(post.Metadata.Files))
+	for _, file := range post.Metadata.Files {
+		byID[file.ID] = file
+	}
+	files := make([]core.SourceFile, 0, len(post.FileIDs))
+	seen := make(map[string]bool, len(post.FileIDs))
+	for _, id := range post.FileIDs {
+		if !isValidID(id) || seen[id] {
+			continue
+		}
+		seen[id] = true
+		file := byID[id]
+		if file.DeleteAt != 0 {
+			continue
+		}
+		files = append(files, core.SourceFile{
+			ID:   id,
+			Name: wire.SafeFileName(cmp.Or(strings.TrimSpace(file.Name), id)),
+			Type: strings.TrimSpace(file.MIMEType),
+			Size: file.Size,
+		})
+	}
+	return files
 }
 
 func computeMentionsOwner(channelType, ownerUsername, body string) *bool {

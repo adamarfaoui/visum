@@ -8,7 +8,7 @@ Connecte Visum à un serveur **Mattermost** via l'API REST v4 officielle en util
 
 Ce connecteur est **optionnel** : il se compose librement aux côtés des comptes Microsoft 365, Gmail, IMAP, JMAP, CalDAV, SMS, WhatsApp, Google Messages et Lark dans la même base Visum et le même `assistant.ini`.
 
-Mêmes garde-fous `preflight` (SHA-256), même validation du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement, jusqu'à 4000 caractères, pas d'images en ligne, pas de pièces jointes, pas de réactions, pas de mail, pas d'agenda, pas d'ouverture de nouveaux canaux (`OpenChat`), et **l'envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre.
+Mêmes garde-fous `preflight` (SHA-256), même validation du titulaire (`--approval`), mêmes mandats et styles. Visum lit les pièces jointes mais n'envoie que du texte brut, jusqu'à 4000 caractères. Pas de réactions, de mail, d'agenda ni d'ouverture de nouveaux canaux (`OpenChat`), et **l'envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre.
 
 ## Prérequis côté serveur
 
@@ -86,8 +86,9 @@ Même avec `SEND_MODE=direct`, chaque message sortant passe par `visum preflight
 - **Mapping des canaux** : les types de canaux Mattermost correspondent à `D` -> `chat_1a1`, `G` -> `chat_groupe`, `P` et `O` -> `canal_equipe`, avec des références `mm:`.
 - **Détection des mentions personnelles** : `MentionsOwner` est activé lorsqu'un message mentionne `@username` personnellement ; les mentions globales (`@all`, `@channel`, `@here`) ne réveillent pas comme mention personnelle.
 - **Reprise d'historique et membres** : la collecte historique paginée (`visum collection history --connector mattermost`, via `before`) et la liste des membres (`ChatMembers`) sont prises en charge.
+- **Pièces jointes** : la collecte liste les fichiers même quand le message ne contient pas de texte. Avant de télécharger un fichier, Visum relit le message pour vérifier qu'il appartient toujours au même canal et contient le fichier. La limite de téléchargement par défaut est de 25 Mio.
 - **Limites actuelles** :
-  - pas de pièces jointes ni d'images en ligne ;
+  - pas d'envoi de pièces jointes ni d'images en ligne ;
   - pas de réactions ;
   - pas d'envoi HTML (texte brut uniquement, jusqu'à `4000` caractères) ;
   - pas d'ouverture de nouveaux canaux (`OpenChat`) ;

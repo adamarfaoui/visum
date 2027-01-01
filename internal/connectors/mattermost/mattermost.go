@@ -42,12 +42,13 @@ type Connector struct {
 }
 
 var (
-	_ core.ConnectorRead          = (*Connector)(nil)
-	_ core.ConnectorWrite         = (*Connector)(nil)
-	_ core.ConnectorSendMode      = (*Connector)(nil)
-	_ core.ConnectorConversations = (*Connector)(nil)
-	_ core.ConnectorHistoryChats  = (*Connector)(nil)
-	_ core.ConnectorPlannedCalls  = (*Connector)(nil)
+	_ core.ConnectorTeamChannelRead = (*Connector)(nil)
+	_ core.ConnectorRead            = (*Connector)(nil)
+	_ core.ConnectorWrite           = (*Connector)(nil)
+	_ core.ConnectorSendMode        = (*Connector)(nil)
+	_ core.ConnectorConversations   = (*Connector)(nil)
+	_ core.ConnectorHistoryChats    = (*Connector)(nil)
+	_ core.ConnectorPlannedCalls    = (*Connector)(nil)
 )
 
 func (*Connector) String() string { return "mattermost.Connector(source=" + Name + ")" }
@@ -89,18 +90,19 @@ func Open(env connectors.Environment) (core.ConnectorRead, error) {
 
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
-		Source:            Name,
-		Label:             Label,
-		CanRead:           true,
-		CanWrite:          true,
-		CanSend:           true,
-		SupportsPreflight: true,
-		Chats:             true,
-		MentionsOwner:     true,
-		RoutesByChannel:   true,
-		PlainTextOnly:     true,
-		MaxTextRunes:      MaxTextRunes,
-		RefPrefix:         RefPrefix,
+		Source:              Name,
+		Label:               Label,
+		CanRead:             true,
+		CanWrite:            true,
+		CanSend:             true,
+		SupportsPreflight:   true,
+		SupportsAttachments: true,
+		Chats:               true,
+		MentionsOwner:       true,
+		RoutesByChannel:     true,
+		PlainTextOnly:       true,
+		MaxTextRunes:        MaxTextRunes,
+		RefPrefix:           RefPrefix,
 	}
 }
 
@@ -226,14 +228,6 @@ func (c *Connector) cachedChannel(id string) (mmChannel, bool) {
 
 func (c *Connector) ReadMail(context.Context, string) (core.SourceMessage, error) {
 	return core.SourceMessage{}, c.unsupported()
-}
-
-func (c *Connector) ListAttachments(context.Context, string) ([]core.SourceFile, error) {
-	return nil, c.unsupported()
-}
-
-func (c *Connector) ReadAttachment(context.Context, core.AttachmentQuery) (core.AttachmentContent, error) {
-	return core.AttachmentContent{}, c.unsupported()
 }
 
 func (c *Connector) unsupported() error {

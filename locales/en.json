@@ -3251,6 +3251,7 @@
   "msg.mattermost.invalid_url": "invalid Mattermost URL: use https:// or a local/private network http:// address without embedded credentials",
   "msg.mattermost.send_disabled": "direct Mattermost sending is disabled: only the owner enables it (`SEND_MODE=direct` via `{prog} connection --settings --connector mattermost`)",
   "msg.mattermost.settings_missing": "Mattermost settings missing ({cles}): configure them with `{prog} connection --settings --connector mattermost`",
+  "msg.mattermost.attachment_not_found": "attachment not found on this Mattermost post",
   "msg.mattermost.unsupported": "this operation is not supported by Mattermost",
   "msg.slack.api_error": "Slack refused the request ({code})",
   "msg.slack.auth_error": "Slack refused the token ({code}): reconnect the Slack user token with `{prog} connection --settings --connector slack`",

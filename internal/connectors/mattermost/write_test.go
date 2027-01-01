@@ -92,7 +92,7 @@ func TestWriteGuardsAndPlannedCalls(t *testing.T) {
 		}
 	})
 
-	t.Run("send owner mail and out of scope reads refused", func(t *testing.T) {
+	t.Run("send owner mail and read mail refused", func(t *testing.T) {
 		c, err := openTestConnector(t, map[string]string{
 			settingURL:   testBaseURL,
 			settingToken: testToken,
@@ -108,12 +108,6 @@ func TestWriteGuardsAndPlannedCalls(t *testing.T) {
 		}
 		if _, err := c.ReadMail(ctx, "mm:ch_1:p_1"); err == nil {
 			t.Fatal("expected unsupported ReadMail refusal")
-		}
-		if _, err := c.ListAttachments(ctx, "mm:ch_1:p_1"); err == nil {
-			t.Fatal("expected unsupported ListAttachments refusal")
-		}
-		if _, err := c.ReadAttachment(ctx, core.AttachmentQuery{MessageRef: "mm:ch_1:p_1", FileID: "f1"}); err == nil {
-			t.Fatal("expected unsupported ReadAttachment refusal")
 		}
 	})
 

@@ -8,7 +8,7 @@ Connects Visum to a **Mattermost** server over the official REST API v4 using on
 
 This connector is **optional**: it composes freely beside Microsoft 365, Gmail, IMAP, JMAP, CalDAV, SMS, WhatsApp, Google Messages, and Lark accounts in the same Visum database and the same `assistant.ini`.
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only, up to 4000 characters, no inline images, no attachments, no reactions, no mail, no calendar, no new channel creation (`OpenChat`), and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Visum reads attached files but sends only plain text, up to 4000 characters. It does not support reactions, mail, calendar or new channel creation (`OpenChat`), and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault.
 
 ## Server prerequisites
 
@@ -86,8 +86,9 @@ Even with `SEND_MODE=direct`, every outbound message goes through `visum preflig
 - **Channel mapping**: Mattermost channel types map to Visum channel kinds as `D` -> `chat_1a1`, `G` -> `chat_groupe`, and `P` or `O` -> `canal_equipe`, using `mm:` references.
 - **Personal mention detection**: `MentionsOwner` is set when a message mentions `@username` personally; broadcast mentions (`@all`, `@channel`, `@here`) do not wake as personal mentions.
 - **History backfill and members**: paginated historical collection (`visum collection history --connector mattermost`, using `before`) and channel member listing (`ChatMembers`) are supported.
+- **Attachments**: collection lists files even on posts without text. Before downloading a file, Visum reads the post again to check that it still belongs to the same channel and contains the file. The default download limit is 25 MiB.
 - **Current limits**:
-  - no attachments or inline images;
+  - no sending attachments or inline images;
   - no reactions;
   - no HTML sending (plain text only, up to `4000` runes);
   - no opening of new channels (`OpenChat`);
