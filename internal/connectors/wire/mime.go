@@ -9,13 +9,6 @@ import (
 	"strings"
 )
 
-var windows1252Extra = [32]rune{
-	0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-	0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD,
-	0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-	0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178,
-}
-
 // An unknown one is read as UTF-8; what is not valid is replaced.
 func DecodeCharset(raw []byte, charset string) string {
 	cs := strings.TrimSpace(charset)
@@ -23,56 +16,23 @@ func DecodeCharset(raw []byte, charset string) string {
 		cs = strings.TrimSpace(cs[1 : len(cs)-1])
 	}
 	cs = strings.ReplaceAll(strings.ToLower(cs), "_", "-")
-	switch cs {
-	case "", "utf-8", "utf8", "us-ascii", "ascii", "ansi-x3.4-1968":
-		return strings.ToValidUTF8(string(raw), "\uFFFD")
-	case "iso-8859-1", "iso8859-1", "iso88591", "latin1", "latin-1":
-		var b strings.Builder
-		b.Grow(len(raw))
-		for _, ch := range raw {
-			b.WriteRune(rune(ch))
-		}
-		return b.String()
-	case "iso-8859-15", "iso8859-15", "iso885915", "latin9", "latin-9":
-		var b strings.Builder
-		b.Grow(len(raw))
-		for _, ch := range raw {
-			switch ch {
-			case 0xA4:
-				b.WriteRune('€')
-			case 0xA6:
-				b.WriteRune('Š')
-			case 0xA8:
-				b.WriteRune('š')
-			case 0xB4:
-				b.WriteRune('Ž')
-			case 0xB8:
-				b.WriteRune('ž')
-			case 0xBC:
-				b.WriteRune('Œ')
-			case 0xBD:
-				b.WriteRune('œ')
-			case 0xBE:
-				b.WriteRune('Ÿ')
-			default:
-				b.WriteRune(rune(ch))
-			}
-		}
-		return b.String()
-	case "windows-1252", "windows1252", "win-1252", "cp-1252", "cp1252":
-		var b strings.Builder
-		b.Grow(len(raw))
-		for _, ch := range raw {
-			if ch >= 0x80 && ch <= 0x9F {
-				b.WriteRune(windows1252Extra[ch-0x80])
-			} else {
-				b.WriteRune(rune(ch))
-			}
-		}
-		return b.String()
-	default:
+	if canonical, ok := charsetAliases[cs]; ok {
+		cs = canonical
+	}
+	table, ok := charsetTables[cs]
+	if !ok {
 		return strings.ToValidUTF8(string(raw), "\uFFFD")
 	}
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, ch := range raw {
+		if ch < 0x80 {
+			b.WriteByte(ch)
+		} else {
+			b.WriteRune(table[ch-0x80])
+		}
+	}
+	return b.String()
 }
 
 var HeaderWords = mime.WordDecoder{
