@@ -11,9 +11,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToHandleOptions, label string) (ReadingBlock, error) {
+func readingBlock(ctx context.Context, c *sql.Conn, triage checkpointTriage, opts ToHandleOptions, label string) (ReadingBlock, error) {
 	out := ReadingBlock{Groups: []ReadingGroupPublic{}}
-	summary, err := readingSummaryOnConn(ctx, c, pairs)
+	summary, err := triage.readingSummary(ctx, c)
 	if err != nil {
 		return out, err
 	}
@@ -64,15 +64,13 @@ func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToH
 
 // Every reader of the summary goes through this one reading.
 func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) (core.ReadingSummary, error) {
-	knownRows, err := rowMap(ctx, c, triageKnownSQL)
+	return checkpointTriage{pairs: pairs}.readingSummary(ctx, c)
+}
+
+func (t checkpointTriage) readingSummary(ctx context.Context, c *sql.Conn) (core.ReadingSummary, error) {
+	known, err := t.people.read(ctx, c)
 	if err != nil {
 		return core.ReadingSummary{}, err
-	}
-	known := map[int64]bool{}
-	for _, row := range knownRows {
-		if id, ok := mapInt(row, "id"); ok {
-			known[id] = true
-		}
 	}
 	chanRows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal")
 	if err != nil {
@@ -84,8 +82,8 @@ func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) 
 			Title: textPtr(row, "titre"), Type: rowString(row, "type"), ExternalRef: rowString(row, "ref_externe"),
 		}
 	}
-	readingPairs := make([]core.ReadingPair, len(pairs))
-	for i, pair := range pairs {
+	readingPairs := make([]core.ReadingPair, len(t.pairs))
+	for i, pair := range t.pairs {
 		readingPairs[i] = core.ReadingPair{
 			Message: core.ReadingMessage{
 				ID: pair.Message.ID, ConversationID: pair.Message.ChannelID,

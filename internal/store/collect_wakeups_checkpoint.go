@@ -179,7 +179,7 @@ func pointBacklogOnConn(ctx context.Context, c *sql.Conn, keyID int64, in wakeup
 	if err != nil {
 		return none, nil, err
 	}
-	allPairs, err := triageReadOnConn(ctx, c, keyID, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
+	allPairs, err := triageReadOnConn(ctx, c, keyID, days, triageOpenWhere("m"), triageOpenWhere("o"), &knownPeople{})
 	if err != nil {
 		return none, nil, err
 	}

@@ -397,6 +397,10 @@ func searchDatedFilterSealedCondition(table string) string {
 }
 
 func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]bool, error) {
+	return d.searchAutomatedIDs(ctx, &knownPeople{})
+}
+
+func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (map[int64]bool, map[int64]bool, error) {
 	messages := map[int64]bool{}
 	people := map[int64]bool{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -409,7 +413,7 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 				people[id] = true
 			}
 		}
-		known, qerr := searchKnownPersonIDs(ctx, c)
+		known, qerr := peopleKnown.read(ctx, c)
 		if qerr != nil {
 			return qerr
 		}
@@ -442,16 +446,4 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 		return nil, nil, fmt.Errorf("read the automated senders: %w", err)
 	}
 	return messages, people, nil
-}
-
-// Known people (visum#24): the owner or the agent wrote to them at least once.
-func searchKnownPersonIDs(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
-	replied := "(%s.emetteur IN ('titulaire','assistant','assistant_presume') OR (%s.emetteur IS NULL AND %s.de_titulaire=1))" //nolint:misspell // stored sender values, shared with Python
-	query := "WITH rep AS (SELECT canal_id, MAX(recu_le) AS der FROM message r WHERE " +
-		fmt.Sprintf(replied, "r", "r", "r") + " GROUP BY canal_id) " +
-		"SELECT DISTINCT a.auteur_personne_id AS id FROM message a JOIN rep ON rep.canal_id=a.canal_id " +
-		"JOIN canal c ON c.id=a.canal_id WHERE a.auteur_personne_id IS NOT NULL AND (c.type='chat_1a1' OR a.recu_le < rep.der) " +
-		"UNION SELECT md.personne_id AS id FROM message_destinataire md JOIN message r ON r.id=md.message_id " +
-		"WHERE md.personne_id IS NOT NULL AND md." + addressedRoles + " AND " + fmt.Sprintf(replied, "r", "r", "r")
-	return searchIDSet(ctx, c, query)
 }

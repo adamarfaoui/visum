@@ -203,7 +203,7 @@ func (d *DB) selectMessagesToQualifyOnConn(ctx context.Context, c *sql.Conn, msg
 	}
 	inList := strings.Join(quoted, ",")
 	pairs, err := triageReadOnConn(ctx, c, d.keyCaller.ID, days, "m.id IN ("+inList+")",
-		"(o.id IN ("+inList+") AND "+triageOpenWhere("o")+")", nil, nil)
+		"(o.id IN ("+inList+") AND "+triageOpenWhere("o")+")", &knownPeople{})
 	if err != nil {
 		return nil, fmt.Errorf("read the triage list: %w", err)
 	}

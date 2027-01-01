@@ -153,7 +153,11 @@ func (d *DB) triageParticipationDays(ctx context.Context, opts TriageOptions) (i
 }
 
 func (d *DB) TriageList(ctx context.Context, opts TriageOptions) ([]TriagePair, error) {
-	return d.triageRead(ctx, opts, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
+	return d.triageList(ctx, opts, &knownPeople{})
+}
+
+func (d *DB) triageList(ctx context.Context, opts TriageOptions, people *knownPeople) ([]TriagePair, error) {
+	return d.triageRead(ctx, opts, triageOpenWhere("m"), triageOpenWhere("o"), people)
 }
 
 func (d *DB) TriageWhy(ctx context.Context, ids []int64, opts TriageOptions) ([]TriageWhyEntry, error) {
@@ -169,7 +173,7 @@ func (d *DB) TriageWhy(ctx context.Context, ids []int64, opts TriageOptions) ([]
 	if len(ids) > 0 {
 		inConv = "o.id IN (" + strings.Join(quoted, ",") + ")"
 	}
-	pairs, err := d.triageRead(ctx, opts, inList, "("+inConv+" AND "+triageOpenWhere("o")+")", nil, nil)
+	pairs, err := d.triageRead(ctx, opts, inList, "("+inConv+" AND "+triageOpenWhere("o")+")", &knownPeople{})
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +203,7 @@ func (d *DB) TriageWhy(ctx context.Context, ids []int64, opts TriageOptions) ([]
 }
 
 func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, filterConv string,
-	rowArgs, convArgs []any) ([]TriagePair, error) {
+	people *knownPeople) ([]TriagePair, error) {
 	days, err := d.triageParticipationDays(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -207,7 +211,7 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 	var pairs []TriagePair
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var rerr error
-		pairs, rerr = triageReadOnConn(ctx, c, d.keyCaller.ID, days, filterRows, filterConv, rowArgs, convArgs)
+		pairs, rerr = triageReadOnConn(ctx, c, d.keyCaller.ID, days, filterRows, filterConv, people)
 		return rerr
 	})
 	if err != nil {
@@ -217,19 +221,19 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 }
 
 func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, filterRows, filterConv string,
-	rowArgs, convArgs []any) ([]TriagePair, error) {
-	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m")), rowArgs...)
+	people *knownPeople) ([]TriagePair, error) {
+	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m")))
 	if err != nil {
 		return nil, err
 	}
 	if len(rows) == 0 {
 		return []TriagePair{}, nil
 	}
-	common, err := triageCommon(ctx, c, keyID)
+	common, err := triageCommon(ctx, c, keyID, people)
 	if err != nil {
 		return nil, err
 	}
-	conversations, err := triageConversations(ctx, c, filterConv, convArgs)
+	conversations, err := triageConversations(ctx, c, filterConv)
 	if err != nil {
 		return nil, err
 	}
@@ -271,8 +275,8 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, f
 	return pairs, nil
 }
 
-func triageConversations(ctx context.Context, c *sql.Conn, filter string, args []any) (map[int64][]core.TriageMessage, error) {
-	rows, err := rowMap(ctx, c, fmt.Sprintf(triageConversationsSQL, filter), args...)
+func triageConversations(ctx context.Context, c *sql.Conn, filter string) (map[int64][]core.TriageMessage, error) {
+	rows, err := rowMap(ctx, c, fmt.Sprintf(triageConversationsSQL, filter))
 	if err != nil {
 		return nil, err
 	}

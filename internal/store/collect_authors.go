@@ -288,16 +288,11 @@ func (b *ingestBatch) knownPersons(ctx context.Context, c *sql.Conn) (map[int64]
 	if b.knownLoaded {
 		return b.known, nil
 	}
-	rows, err := rowMap(ctx, c, triageKnownSQL)
+	known, err := searchIDSet(ctx, c, triageKnownSQL)
 	if err != nil {
 		return nil, err
 	}
-	b.known = make(map[int64]bool, len(rows))
-	for _, r := range rows {
-		if id, ok := mapInt(r, "id"); ok {
-			b.known[id] = true
-		}
-	}
+	b.known = known
 	b.knownLoaded = true
 	return b.known, nil
 }

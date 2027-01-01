@@ -8,6 +8,22 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
+// Reuse the known people (visum#24) only within one read, under the same key.
+type knownPeople struct {
+	ids map[int64]bool
+}
+
+func (p *knownPeople) read(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
+	if p.ids == nil {
+		ids, err := searchIDSet(ctx, c, triageKnownSQL)
+		if err != nil {
+			return nil, err
+		}
+		p.ids = ids
+	}
+	return p.ids, nil
+}
+
 type triageCommonContext struct {
 	known     map[int64]bool
 	rules     []core.FollowRule
@@ -21,16 +37,10 @@ type triageCommonContext struct {
 	defaultsSince string
 }
 
-func triageCommon(ctx context.Context, c *sql.Conn, keyID int64) (triageCommonContext, error) {
-	knownRows, err := rowMap(ctx, c, triageKnownSQL)
+func triageCommon(ctx context.Context, c *sql.Conn, keyID int64, people *knownPeople) (triageCommonContext, error) {
+	known, err := people.read(ctx, c)
 	if err != nil {
 		return triageCommonContext{}, err
-	}
-	known := map[int64]bool{}
-	for _, row := range knownRows {
-		if id, ok := mapInt(row, "id"); ok {
-			known[id] = true
-		}
 	}
 	rules, rulesByID, err := triageFollowRules(ctx, c)
 	if err != nil {

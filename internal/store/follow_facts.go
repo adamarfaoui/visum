@@ -144,16 +144,11 @@ func (r *followFacts) message(ctx context.Context, c *sql.Conn, f core.FollowMes
 
 func (r *followFacts) author(ctx context.Context, c *sql.Conn, pid *int64, out *core.FollowStoredFacts) error {
 	if r.known == nil {
-		rows, err := rowMap(ctx, c, triageKnownSQL)
+		known, err := searchIDSet(ctx, c, triageKnownSQL)
 		if err != nil {
 			return err
 		}
-		r.known = make(map[int64]bool, len(rows))
-		for _, row := range rows {
-			if id, ok := mapInt(row, "id"); ok {
-				r.known[id] = true
-			}
-		}
+		r.known = known
 	}
 	known := pid != nil && r.known[*pid]
 	out.Known = &known
@@ -203,6 +198,7 @@ func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, 
 	if err != nil {
 		return nil, err
 	}
+	reader.known = common.known
 	reader.memo = newFollowMemo() // the triage only reads
 	mails, err := storedMailFacts(ctx, c, mailRowIDs(rows))
 	if err != nil {

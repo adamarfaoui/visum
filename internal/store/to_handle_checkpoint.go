@@ -107,7 +107,12 @@ type WeeklyReviewBlock struct {
 	See         string
 }
 
-func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHandleOptions, label string, channels map[int64]ChannelRow) (*CheckpointExtras, error) {
+type checkpointTriage struct {
+	pairs  []TriagePair
+	people knownPeople
+}
+
+func (d *DB) checkpointExtras(ctx context.Context, triage checkpointTriage, opts ToHandleOptions, label string, channels map[int64]ChannelRow) (*CheckpointExtras, error) {
 	extras := &CheckpointExtras{Label: label, ReadAt: opts.NowISO}
 	now, err := core.ParseUTC(opts.NowISO)
 	if err != nil {
@@ -119,7 +124,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	var reads checkpointReads
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
-		reads, err = d.readCheckpointBlocks(ctx, c, extras, pairs, opts, label, now)
+		reads, err = d.readCheckpointBlocks(ctx, c, extras, triage, opts, label, now)
 		return err
 	})
 	if err != nil {

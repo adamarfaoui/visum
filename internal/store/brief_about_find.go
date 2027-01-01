@@ -207,10 +207,6 @@ func firstText(values ...string) string {
 
 // One-way: writing in three conversations or more, the owner in none.
 func (r *aboutRun) oneWayMessages() (map[int64]bool, error) {
-	known, err := searchKnownPersonIDs(r.ctx, r.c)
-	if err != nil {
-		return nil, err
-	}
 	ownerRows, err := rowMap(r.ctx, r.c, "SELECT DISTINCT canal_id FROM message WHERE de_titulaire=1 OR emetteur IN "+
 		"('titulaire','assistant','assistant_presume')")
 	if err != nil {
@@ -228,7 +224,7 @@ func (r *aboutRun) oneWayMessages() (map[int64]bool, error) {
 	byAuthor := map[int64][]aboutNear{}
 	for _, row := range rows {
 		author := mustInt(row, "auteur_personne_id")
-		if !known[author] {
+		if !r.known[author] {
 			byAuthor[author] = append(byAuthor[author], aboutNear{id: mustInt(row, "id"), channel: mustInt(row, "canal_id")})
 		}
 	}

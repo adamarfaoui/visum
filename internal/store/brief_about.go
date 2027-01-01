@@ -149,17 +149,18 @@ func (d *DB) BriefAbout(ctx context.Context, text string, opts AboutOptions) (Ab
 	if err != nil {
 		return AboutResult{}, err
 	}
-	automatedIDs, _, err := d.SearchAutomatedIDs(ctx)
+	var people knownPeople
+	automatedIDs, _, err := d.searchAutomatedIDs(ctx, &people)
 	if err != nil {
 		return AboutResult{}, err
 	}
-	states, err := d.aboutStates(ctx, opts)
+	states, err := d.aboutStates(ctx, opts, &people)
 	if err != nil {
 		return AboutResult{}, err
 	}
 	run := &aboutRun{
 		db: d, opts: opts, subject: subject, said: said, scope: scope, answer: answer,
-		automatedIDs: automatedIDs, states: states,
+		automatedIDs: automatedIDs, states: states, known: people.ids,
 	}
 	var result AboutResult
 	err = d.readConn(ctx, func(c *sql.Conn) error {
@@ -222,8 +223,8 @@ func (d *DB) aboutScope(ctx context.Context, words []string, opts AboutOptions) 
 	return scope, err
 }
 
-func (d *DB) aboutStates(ctx context.Context, opts AboutOptions) (map[int64]string, error) {
-	pairs, err := d.TriageList(ctx, TriageOptions{})
+func (d *DB) aboutStates(ctx context.Context, opts AboutOptions, people *knownPeople) (map[int64]string, error) {
+	pairs, err := d.triageList(ctx, TriageOptions{}, people)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +256,7 @@ type aboutRun struct {
 	scope        aboutScope
 	answer       SearchAnswer
 	automatedIDs map[int64]bool
+	known        map[int64]bool
 	states       map[int64]string
 	personID     int64
 }

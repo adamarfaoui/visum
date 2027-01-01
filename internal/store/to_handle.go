@@ -65,7 +65,8 @@ func (d *DB) ToHandleCheckpoint(ctx context.Context, opts ToHandleOptions, label
 }
 
 func (d *DB) toHandle(ctx context.Context, opts ToHandleOptions, label string) (ToHandleResult, error) {
-	pairs, err := d.TriageList(ctx, TriageOptions{ParticipationDays: opts.ParticipationDays})
+	var people knownPeople
+	pairs, err := d.triageList(ctx, TriageOptions{ParticipationDays: opts.ParticipationDays}, &people)
 	if err != nil {
 		return ToHandleResult{}, err
 	}
@@ -79,7 +80,7 @@ func (d *DB) toHandle(ctx context.Context, opts ToHandleOptions, label string) (
 	result.Onboarding = block
 	result.OnboardingWarn = warn
 	if label != "" {
-		extras, err := d.checkpointExtras(ctx, pairs, opts, label, result.Channels)
+		extras, err := d.checkpointExtras(ctx, checkpointTriage{pairs, people}, opts, label, result.Channels)
 		if err != nil {
 			return ToHandleResult{}, err
 		}
@@ -346,7 +347,8 @@ func (d *DB) ToHandleMessagesCheckpoint(ctx context.Context, opts ToHandleOption
 }
 
 func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label string) (ToHandleMessagesResult, error) {
-	pairs, err := d.TriageList(ctx, TriageOptions{ParticipationDays: opts.ParticipationDays})
+	var people knownPeople
+	pairs, err := d.triageList(ctx, TriageOptions{ParticipationDays: opts.ParticipationDays}, &people)
 	if err != nil {
 		return ToHandleMessagesResult{}, err
 	}
@@ -366,7 +368,7 @@ func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label s
 	result.Onboarding = block
 	result.OnboardingWarn = warn
 	if label != "" {
-		extras, err := d.messagesCheckpointExtras(ctx, pairs, opts, label)
+		extras, err := d.messagesCheckpointExtras(ctx, checkpointTriage{pairs, people}, opts, label)
 		if err != nil {
 			return ToHandleMessagesResult{}, err
 		}

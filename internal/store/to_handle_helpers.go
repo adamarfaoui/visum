@@ -96,7 +96,7 @@ func (d *DB) fillMessageSide(ctx context.Context, result *ToHandleMessagesResult
 	})
 }
 
-func (d *DB) messagesCheckpointExtras(ctx context.Context, pairs []TriagePair,
+func (d *DB) messagesCheckpointExtras(ctx context.Context, triage checkpointTriage,
 	opts ToHandleOptions, label string) (*CheckpointExtras, error) {
 	var channels map[int64]ChannelRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -107,7 +107,7 @@ func (d *DB) messagesCheckpointExtras(ctx context.Context, pairs []TriagePair,
 	if err != nil {
 		return nil, err
 	}
-	return d.checkpointExtras(ctx, pairs, opts, label, channels)
+	return d.checkpointExtras(ctx, triage, opts, label, channels)
 }
 
 type checkpointReads struct {
@@ -117,18 +117,18 @@ type checkpointReads struct {
 }
 
 func (d *DB) readCheckpointBlocks(ctx context.Context, c *sql.Conn, extras *CheckpointExtras,
-	pairs []TriagePair, opts ToHandleOptions, label string, now time.Time) (checkpointReads, error) {
+	triage checkpointTriage, opts ToHandleOptions, label string, now time.Time) (checkpointReads, error) {
 	var reads checkpointReads
 	borne, first, err := d.checkpointBound(ctx, c, now, opts.Location)
 	if err != nil {
 		return reads, err
 	}
 	extras.Since.SinceLocal = textValue(localPtr(borne, opts.Location))
-	reads.sinceChosen, reads.signaled, err = d.sinceChosenPairs(ctx, c, pairs, opts.Limit, borne, first)
+	reads.sinceChosen, reads.signaled, err = d.sinceChosenPairs(ctx, c, triage.pairs, opts.Limit, borne, first)
 	if err != nil {
 		return reads, err
 	}
-	if extras.Muted, err = d.mutedSince(ctx, c, pairs, borne, first); err != nil {
+	if extras.Muted, err = d.mutedSince(ctx, c, triage.pairs, borne, first); err != nil {
 		return reads, err
 	}
 	agenda, err := shownTodayAgenda(ctx, c, now, opts.Location, opts.Space)
@@ -136,7 +136,7 @@ func (d *DB) readCheckpointBlocks(ctx context.Context, c *sql.Conn, extras *Chec
 		return reads, err
 	}
 	extras.TodayAgenda = agenda
-	reading, err := readingBlock(ctx, c, pairs, opts, label)
+	reading, err := readingBlock(ctx, c, triage, opts, label)
 	if err != nil {
 		return reads, err
 	}
