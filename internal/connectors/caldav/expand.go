@@ -15,6 +15,7 @@ type eventExpansion struct {
 	windowEnd   time.Time
 	overrides   map[string]icalVEvent
 	consumed    map[string]bool
+	addedCounts map[string]int
 	events      []core.SourceEvent
 	warnings    []string
 }
@@ -33,6 +34,7 @@ func parseICalToSourceEvents(
 		windowEnd:   windowEnd,
 		overrides:   make(map[string]icalVEvent),
 		consumed:    make(map[string]bool),
+		addedCounts: make(map[string]int),
 	}
 	var masters []icalVEvent
 	for _, ve := range parseVEvents(rawICS, loc) {
@@ -83,14 +85,14 @@ func (x *eventExpansion) visible(ve icalVEvent) bool {
 func (x *eventExpansion) emitMasterEvents(masters []icalVEvent) error {
 	for _, master := range masters {
 		rule := parseRRule(master.RRule)
-		if master.RRule != "" && rule.supported {
+		if master.RRule != "" && !rule.supported {
+			x.warn("caldav: unsupported recurrence rule on event " + master.UID)
+		}
+		if master.RRule != "" && rule.supported || len(master.RDates) > 0 {
 			if err := x.expandMaster(master, rule); err != nil {
 				return err
 			}
 			continue
-		}
-		if master.RRule != "" {
-			x.warn("caldav: unsupported recurrence rule on event " + master.UID)
 		}
 		if _, overridden := x.overrides[overrideKey(master.UID, master.Start)]; overridden || !x.visible(master) {
 			continue
@@ -104,16 +106,15 @@ func (x *eventExpansion) emitMasterEvents(masters []icalVEvent) error {
 
 func (x *eventExpansion) expandMaster(master icalVEvent, rule parsedRRule) error {
 	excluded := excludedOccurrences(master)
-	dur := master.End.Sub(master.Start)
-	candidates, truncated := generateOccurrences(master.StartLocal, rule, dur, x.windowStart, x.windowEnd)
+	candidates, truncated := masterOccurrences(master, rule, x.windowStart, x.windowEnd)
 	emitted := 0
-	for _, occStart := range candidates {
+	for _, candidate := range candidates {
+		occStart := candidate.start
 		if excluded(occStart) {
 			continue
 		}
 		ve := master
-		ve.Start = occStart
-		ve.End = occStart.Add(dur)
+		ve.Start, ve.End = occStart, candidate.end
 		key := overrideKey(master.UID, occStart)
 		override, overridden := x.overrides[key]
 		if overridden {
@@ -132,10 +133,24 @@ func (x *eventExpansion) expandMaster(master icalVEvent, rule parsedRRule) error
 		x.consumed[key] = overridden
 		emitted++
 	}
+	if len(master.RDates) > 0 {
+		x.addedCounts[master.UID] = emitted
+	}
 	if truncated {
 		x.warn("caldav: truncated recurrence expansion on event " + master.UID)
 	}
 	return nil
+}
+
+func (x *eventExpansion) reserveRemainingOverride(uid string) bool {
+	if emitted, limited := x.addedCounts[uid]; limited {
+		if emitted >= maxRecurrenceCount {
+			x.warn("caldav: truncated recurrence expansion on event " + uid)
+			return false
+		}
+		x.addedCounts[uid] = emitted + 1
+	}
+	return true
 }
 
 func (x *eventExpansion) emitRemainingOverrides(masters []icalVEvent) error {
@@ -145,6 +160,9 @@ func (x *eventExpansion) emitRemainingOverrides(masters []icalVEvent) error {
 			return master.UID == override.UID && excludedOccurrences(master)(*override.RecurrenceID)
 		})
 		if x.consumed[key] || cancelledByMaster || !x.visible(override) {
+			continue
+		}
+		if !x.reserveRemainingOverride(override.UID) {
 			continue
 		}
 		if err := x.emit(override, true, *override.RecurrenceID); err != nil {

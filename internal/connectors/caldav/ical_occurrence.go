@@ -41,7 +41,14 @@ func parseVEventBlock(block []string, loc *time.Location) icalVEvent {
 func findOccurrence(master icalVEvent, occID string) (time.Time, bool) {
 	occStart, err := time.Parse(icalUTCLayout, occID)
 	rule := parseRRule(master.RRule)
-	if err != nil || master.Start.IsZero() || !rule.supported || excludedOccurrences(master)(occStart) {
+	if err != nil || master.Start.IsZero() || excludedOccurrences(master)(occStart) {
+		return occStart, false
+	}
+	if len(master.RDates) > 0 && (!rule.supported && master.Start.Equal(occStart) ||
+		slices.ContainsFunc(master.RDates, func(date recurrenceDate) bool { return date.start.Equal(occStart) })) {
+		return occStart, true
+	}
+	if !rule.supported {
 		return occStart, false
 	}
 	candidates, _ := generateOccurrences(master.StartLocal, rule, 0, occStart, occStart)
@@ -78,7 +85,7 @@ func readOccurrence(
 		}
 		found = master
 		found.Start = target
-		found.End = target.Add(master.End.Sub(master.Start))
+		found.End = master.recurrenceEnd(target)
 	}
 	event, err := buildSourceEvent(found, cal, ownerAddrs, true, target)
 	if err != nil {
@@ -132,22 +139,25 @@ func newOccurrenceOverride(master []string, occID string, loc *time.Location) ([
 		"DTSTART":       formatTimeLike("DTSTART", start, occStart, loc),
 		"RECURRENCE-ID": formatTimeLike("RECURRENCE-ID", start, occStart, loc),
 	}
+	drop := []string{"RRULE", "RDATE", "EXDATE", "EXRULE"}
 	if end, hasEnd := topLevelProp(master, "DTEND"); hasEnd {
 		updates["DTEND"] = formatTimeLike("DTEND", end, occurrenceEnd(ev, occStart, loc), loc)
+	} else if !ev.periodEnd(occStart).IsZero() || len(ev.RDates) > 0 && ev.AllDay {
+		updates["DTEND"] = formatTimeLike("DTEND", start, occurrenceEnd(ev, occStart, loc), loc)
+		drop = append(drop, "DURATION")
 	}
-	return rewriteVEvent(master, eventRewrite{
-		updates: updates,
-		drop:    []string{"RRULE", "RDATE", "EXDATE", "EXRULE"},
-	}), true
+	return rewriteVEvent(master, eventRewrite{updates: updates, drop: drop}), true
 }
 
 func occurrenceEnd(master icalVEvent, occStart time.Time, loc *time.Location) time.Time {
+	if end := master.periodEnd(occStart); !end.IsZero() {
+		return end
+	}
 	length := master.End.Sub(master.Start)
 	if !master.AllDay {
 		return occStart.Add(length)
 	}
-	days := int((length + 12*time.Hour) / (24 * time.Hour))
-	return core.ToLocal(occStart, loc).AddDate(0, 0, days)
+	return core.ToLocal(occStart, loc).AddDate(0, 0, master.allDaySpan())
 }
 
 func removeOccurrence(

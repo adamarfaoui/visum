@@ -99,7 +99,7 @@ visum state                                    # verify account health and curso
 ## 6. Capabilities and Limits
 
 - **Reading**: WebDAV principal and `calendar-home-set` discovery (`PROPFIND`), calendar listing, RFC 4791 `REPORT` `calendar-query` filtered on `VEVENT` and a UTC `time-range` window (plus lookup by `UID` for `ReadEvent`).
-- **Recurrence**: expands `RRULE` (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`), `EXDATE`, and `RECURRENCE-ID` overrides within bounded limits.
+- **Recurrence**: expands `RRULE` (`DAILY`, `WEEKLY` with `WKST`, `MONTHLY`, `YEARLY`), added `RDATE` dates and periods, `EXDATE`, and `RECURRENCE-ID` overrides within bounded limits.
 - **Writes**: `create`, `meeting`, `reply` (`PARTSTAT`), `modify`, and `delete`.
 - **Current limits**:
   - **Calendar-only**: no email and no chats (`visum collect --teams` skips it; `mail` commands are refused).

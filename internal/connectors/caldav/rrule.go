@@ -22,6 +22,7 @@ type parsedRRule struct {
 	byMonthDay []int
 	byMonth    []int
 	bySetPos   []int
+	weekStart  time.Weekday
 	supported  bool
 }
 
@@ -41,7 +42,7 @@ var icalWeekdayMap = map[string]time.Weekday{
 }
 
 func parseRRule(raw string) parsedRRule {
-	rule := parsedRRule{interval: 1, supported: true}
+	rule := parsedRRule{interval: 1, weekStart: time.Monday, supported: true}
 	for _, part := range strings.Split(strings.TrimSpace(raw), ";") {
 		k, v, ok := strings.Cut(part, "=")
 		if !ok {
@@ -73,6 +74,11 @@ func parseRRule(raw string) parsedRRule {
 				rule.supported = false
 			}
 		case "WKST":
+			if day, ok := icalWeekdayMap[val]; ok {
+				rule.weekStart = day
+			} else {
+				rule.supported = false
+			}
 		default:
 			rule.supported = false
 		}
@@ -208,7 +214,7 @@ func stepPeriodStart(start time.Time, rule parsedRRule, step int) time.Time {
 	case "DAILY":
 		day += offset
 	case "WEEKLY":
-		day += offset*7 - (int(start.Weekday())+6)%7
+		day += offset*7 - (int(start.Weekday())-int(rule.weekStart)+7)%7
 	case "MONTHLY":
 		month, day = month+time.Month(offset), 1
 	case "YEARLY":

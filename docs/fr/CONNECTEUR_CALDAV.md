@@ -99,7 +99,7 @@ visum state                                    # vérifier la santé du compte e
 ## 6. Capacités et limites
 
 - **Lecture** : découverte WebDAV du principal et de `calendar-home-set` (`PROPFIND`), liste des agendas, requêtes RFC 4791 `REPORT` `calendar-query` filtrées sur `VEVENT` et une fenêtre UTC `time-range` (ainsi que lecture par `UID` pour `ReadEvent`).
-- **Récurrences** : expansion des règles `RRULE` (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`), des exceptions `EXDATE` et des surcharges `RECURRENCE-ID` dans des bornes fixes.
+- **Récurrences** : expansion des règles `RRULE` (`DAILY`, `WEEKLY` avec `WKST`, `MONTHLY`, `YEARLY`), des dates et périodes supplémentaires `RDATE`, des exceptions `EXDATE` et des surcharges `RECURRENCE-ID` dans des bornes fixes.
 - **Écritures** : `create`, `meeting`, `reply` (`PARTSTAT`), `modify` et `delete`.
 - **Limites actuelles** :
   - **Agenda uniquement** : ni courriel ni discussion (`visum collect --teams` l'ignore ; les commandes `mail` sont refusées).

@@ -38,6 +38,7 @@ type icalVEvent struct {
 	ModifiedAt   time.Time
 	RecurrenceID *time.Time
 	RRule        string
+	RDates       []recurrenceDate
 	ExDates      []time.Time
 	Organizer    *icalActor
 	Attendees    []icalActor
@@ -215,7 +216,7 @@ func knownICalLocation(tzid string) (*time.Location, bool) {
 }
 
 func (ev *icalVEvent) noteUnknownZone(prop icalProp) {
-	if !slices.Contains([]string{"DTSTART", "DTEND", "RECURRENCE-ID", "EXDATE"}, prop.Name) {
+	if !slices.Contains([]string{"DTSTART", "DTEND", "RECURRENCE-ID", "RDATE", "EXDATE"}, prop.Name) {
 		return
 	}
 	tzid := strings.TrimSpace(prop.Params["TZID"])
@@ -393,6 +394,8 @@ func applyVEventProp(ev *icalVEvent, prop icalProp, loc *time.Location, duration
 			u := t.UTC()
 			ev.RecurrenceID = &u
 		}
+	case "RDATE":
+		ev.RDates = append(ev.RDates, parseRDates(prop, loc)...)
 	case "EXDATE":
 		for _, part := range strings.Split(prop.Value, ",") {
 			if t, _, err := parseICalTime(part, prop.Params, loc); err == nil {
