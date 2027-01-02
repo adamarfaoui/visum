@@ -3,10 +3,12 @@ package wire
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"io"
 	"mime"
 	"mime/quotedprintable"
 	"strings"
+	"unicode/utf16"
 )
 
 // An unknown one is read as UTF-8; what is not valid is replaced.
@@ -16,6 +18,17 @@ func DecodeCharset(raw []byte, charset string) string {
 		cs = strings.TrimSpace(cs[1 : len(cs)-1])
 	}
 	cs = strings.ReplaceAll(strings.ToLower(cs), "_", "-")
+	switch cs {
+	case "utf-16", "utf16":
+		if bytes.HasPrefix(raw, []byte{0xff, 0xfe}) {
+			return decodeUTF16(raw, binary.LittleEndian)
+		}
+		return decodeUTF16(raw, binary.BigEndian)
+	case "utf-16le", "utf16le":
+		return decodeUTF16(raw, binary.LittleEndian)
+	case "utf-16be", "utf16be":
+		return decodeUTF16(raw, binary.BigEndian)
+	}
 	if canonical, ok := charsetAliases[cs]; ok {
 		cs = canonical
 	}
@@ -33,6 +46,21 @@ func DecodeCharset(raw []byte, charset string) string {
 		}
 	}
 	return b.String()
+}
+
+func decodeUTF16(raw []byte, order binary.ByteOrder) string {
+	if len(raw) >= 2 && order.Uint16(raw) == 0xfeff {
+		raw = raw[2:]
+	}
+	units := make([]uint16, 0, (len(raw)+1)/2)
+	for len(raw) >= 2 {
+		units = append(units, order.Uint16(raw))
+		raw = raw[2:]
+	}
+	if len(raw) != 0 {
+		units = append(units, '\uFFFD')
+	}
+	return string(utf16.Decode(units))
 }
 
 var HeaderWords = mime.WordDecoder{

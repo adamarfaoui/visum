@@ -9,6 +9,13 @@ func TestDecodeCharset(t *testing.T) {
 	}{
 		{[]string{"", "utf-8", "utf8", "utf_8", "unknown"}, "café\xff", "café\uFFFD"},
 		{[]string{"ascii", "us-ascii", "ansi_x3.4-1968"}, "hello", "hello"},
+		{[]string{"utf-16", "utf16", "utf-16be", "utf16be"}, "\x00A\x00\xe9\x4e\x2d", "Aé中"},
+		{[]string{"utf-16", "utf-16be"}, "\xfe\xff\xd8\x3d\xde\x00", "😀"},
+		{[]string{"utf16", "utf-16le"}, "\xff\xfe\x63\x00\x61\x00\x66\x00\xe9\x00", "café"},
+		{[]string{"utf16le", " 'UTF_16LE' "}, "\x3d\xd8\x00\xde", "😀"},
+		{[]string{"utf-16be"}, "\xd8\x00\x00A\xdc\x00\x00B\x01", "\uFFFDA\uFFFDB\uFFFD"},
+		{[]string{"utf-16le"}, "\x00", "\uFFFD"},
+		{[]string{"utf-16"}, "", ""},
 		{
 			[]string{"iso-8859-1", "iso8859-1", "iso_8859-1", "iso88591", "latin1", "latin-1", "latin_1", "  \"ISO-8859-1\"  ", "'Latin1'"},
 			"\xe9\xe0\xe7\xfc\xa4", "éàçü¤",
@@ -83,6 +90,8 @@ func TestDecodeHeader(t *testing.T) {
 		"=?windows-1252?Q?=93hi=94?=": "“hi”",
 		"=?cp-1252?Q?=80?=":           "€",
 		"=?windows-1251?B?z/Do4uXy?=": "Привет",
+		"=?UTF-16BE?B?AEMAaABhAHQ=?=": "Chat",
+		"=?UTF-16LE?B?YwBhAGYA6QA=?=": "café",
 		"=?UTF-8?B?!!!?=":             "=?UTF-8?B?!!!?=",
 	} {
 		if got := DecodeHeader(raw); got != want {
