@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -71,6 +72,9 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 		return nil, err
 	}
 
+	if after, err := core.ParseUTC(query.After); err == nil {
+		query.After = core.ToUTCISO(after)
+	}
 	threadID := id
 	if !isThread {
 		emails, _, getErr := c.getEmailsByIDs(ctx, sess, []string{id}, emailFetchProperties)
@@ -85,7 +89,7 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 			if query.After != "" && msg.ReceivedAt <= query.After {
 				return []core.SourceMessage{}, nil
 			}
-			return []core.SourceMessage{msg}, nil
+			return wire.NotAfter([]core.SourceMessage{msg}, query.Until), nil
 		}
 		threadID = emails[0].ThreadID
 	}
@@ -109,9 +113,10 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 		}
 		messages = append(messages, msg)
 	}
+	messages = wire.NotAfter(messages, query.Until)
 	slices.SortFunc(messages, compareMessages)
 	if query.Limit > 0 && len(messages) > query.Limit {
-		messages = messages[:query.Limit]
+		messages = messages[len(messages)-query.Limit:]
 	}
 	return messages, nil
 }
